@@ -5,7 +5,9 @@ import pandas as pd
 from utils.data_collection import fetch_stock_data, STOCKS
 from utils.visualization import forecast_chart
 from utils.evaluation import regression_metrics
+from utils.theme import apply_theme
 
+apply_theme()
 
 st.title("Stock Price Prediction")
 
@@ -39,11 +41,7 @@ if st.button("Train model and forecast"):
 
     try:
         with st.spinner("Loading stock data..."):
-            df = fetch_stock_data(
-                ticker,
-                str(start),
-                str(end)
-            )
+            df = fetch_stock_data(ticker, str(start), str(end))
 
         st.write(f"Dataset observations: {len(df)}")
 
@@ -55,7 +53,6 @@ if st.button("Train model and forecast"):
             st.stop()
 
         test_size = max(30, min(90, int(len(df) * 0.2)))
-
         series = df["Close"].astype(float)
 
         if len(series) <= test_size + 10:
@@ -66,42 +63,35 @@ if st.button("Train model and forecast"):
 
             if model_name == "ARIMA":
                 from models.arima_model import fit_predict
-
                 actual, pred, future, model = fit_predict(
                     series, test_size, horizon
                 )
 
             elif model_name == "SARIMA":
                 from models.sarima_model import fit_predict
-
                 actual, pred, future, model = fit_predict(
                     series, test_size, horizon
                 )
 
             elif model_name == "LSTM":
                 from models.lstm_model import fit_predict
-
                 actual, pred, future, model = fit_predict(
                     series, test_size, horizon
                 )
 
             elif model_name == "GRU":
                 from models.gru_model import fit_predict
-
                 actual, pred, future, model = fit_predict(
                     series, test_size, horizon
                 )
 
             else:
                 from models.xgboost_model import fit_predict
-
                 actual, pred, future, model, actual_idx = fit_predict(
                     df, test_size, horizon
                 )
-
                 actual.index = actual_idx
 
-        # Standardize prediction arrays
         actual = pd.Series(actual).astype(float)
         pred = pd.Series(
             getattr(pred, "values", pred),
@@ -109,7 +99,6 @@ if st.button("Train model and forecast"):
             name="Predicted Close"
         )
 
-        # Verify prediction alignment
         if len(actual) != len(pred):
             raise ValueError(
                 f"Prediction mismatch: {len(actual)} actual values "
@@ -119,7 +108,6 @@ if st.button("Train model and forecast"):
         if not actual.index.equals(pred.index):
             raise ValueError("Actual and predicted dates do not match.")
 
-        # Previous closing price before the first test observation
         first_test_date = actual.index[0]
         previous_data = series.loc[series.index < first_test_date]
 
@@ -128,7 +116,6 @@ if st.button("Train model and forecast"):
 
         previous_close = float(previous_data.iloc[-1])
 
-        # Calculate evaluation metrics
         metrics = regression_metrics(
             actual.values,
             pred.values,
@@ -160,7 +147,6 @@ if st.button("Train model and forecast"):
             use_container_width=True
         )
 
-        # Future forecast
         st.subheader("Future forecast")
 
         if isinstance(future, pd.Series):
@@ -190,7 +176,6 @@ if st.button("Train model and forecast"):
             use_container_width=True
         )
 
-        # Download forecast
         st.download_button(
             "Download forecast CSV",
             future_series.to_csv().encode("utf-8"),
